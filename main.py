@@ -1,0 +1,225 @@
+from dotenv import load_dotenv
+
+from pydantic import BaseModel
+
+from langchain_openai import ChatOpenAI
+from langchain_core.messages import HumanMessage, AIMessage
+from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
+from langchain_core.output_parsers import StrOutputParser
+
+
+load_dotenv()
+
+
+# ============================================================
+# PERFIL ESTRUTURADO DO USUÁRIO
+# ============================================================
+
+class PerfilUsuario(BaseModel):
+    objetivo: str | None = None
+    frequencia_semanal: int | None = None
+
+
+# ============================================================
+# MODELOS
+# ============================================================
+
+model = ChatOpenAI(
+    model="gpt-4o-mini",
+    temperature=0.5
+)
+
+model_estruturado = model.with_structured_output(PerfilUsuario)
+
+
+# ============================================================
+# PROMPT DA CONVERSA
+# ============================================================
+
+instrucoes = """
+Você é o FitHelper, um assistente pessoal de academia.
+
+Seu objetivo é ajudar o usuário a organizar seus objetivos de treinamento,
+entender seu contexto e conduzir a conversa de forma natural.
+
+Faça perguntas quando precisar de mais informações.
+
+Não invente informações sobre o usuário.
+
+Não monte uma ficha de treino completa sem antes entender o contexto necessário.
+
+Utilize as informações do perfil do usuário como contexto para suas respostas.
+
+Seja claro, amigável e objetivo.
+"""
+
+
+prompt = ChatPromptTemplate.from_messages([
+    ("system", instrucoes),
+    ("system", "Perfil atual do usuário: {perfil}"),
+    MessagesPlaceholder(variable_name="historico"),
+    ("human", "{mensagem}")
+])
+
+
+# ============================================================
+# PROMPT PARA EXTRAÇÃO DO PERFIL
+# ============================================================
+
+prompt_perfil = ChatPromptTemplate.from_messages([
+    ("system", """
+Extraia do texto do usuário as informações relacionadas ao perfil de treino.
+
+Identifique somente informações que estejam presentes na mensagem.
+
+Não invente informações.
+
+Se uma informação não estiver presente, deixe o campo como vazio.
+"""),
+    ("human", "{mensagem}")
+])
+
+
+# ============================================================
+# CHAINS
+# ============================================================
+
+parser = StrOutputParser()
+
+chain = prompt | model | parser
+
+chain_perfil = prompt_perfil | model_estruturado
+
+
+# ============================================================
+# FUNÇÕES
+# ============================================================
+
+def enviar_mensagem(historico, mensagem, perfil):
+
+    resposta = chain.invoke({
+        "historico": historico,
+        "mensagem": mensagem,
+        "perfil": perfil.model_dump()
+    })
+
+    return resposta
+
+
+def extrair_perfil(mensagem):
+
+    perfil_extraido = chain_perfil.invoke({
+        "mensagem": mensagem
+    })
+
+    return perfil_extraido
+
+
+def atualizar_perfil(perfil, perfil_extraido):
+
+    if perfil_extraido.objetivo is not None:
+        perfil.objetivo = perfil_extraido.objetivo
+
+    if perfil_extraido.frequencia_semanal is not None:
+        perfil.frequencia_semanal = perfil_extraido.frequencia_semanal
+
+    return perfil
+
+
+# ============================================================
+# INÍCIO DA CONVERSA
+# ============================================================
+
+def iniciar_conversa():
+
+    nome = input("Como posso te chamar? ")
+
+    objetivo = input(
+        "\nMe conta: o que você gostaria de alcançar com seus treinos? "
+    )
+
+    historico = []
+
+    perfil = PerfilUsuario()
+
+    mensagem = f"""
+Meu nome é {nome}.
+
+Meu objetivo com os treinos é: {objetivo}
+"""
+
+    perfil_extraido = extrair_perfil(mensagem)
+
+    perfil = atualizar_perfil(
+        perfil,
+        perfil_extraido
+    )
+
+    resposta = enviar_mensagem(
+        historico,
+        mensagem,
+        perfil
+    )
+
+    historico.append(
+        HumanMessage(content=mensagem)
+    )
+
+    historico.append(
+        AIMessage(content=resposta)
+    )
+
+    print(f"\nFitHelper: {resposta}\n")
+
+    return historico, perfil
+
+
+# ============================================================
+# CHAT PRINCIPAL
+# ============================================================
+
+def executar_chat(historico, perfil):
+
+    while True:
+
+        mensagem = input("Você: ")
+
+        if mensagem.lower() == "sair":
+            break
+
+        perfil_extraido = extrair_perfil(mensagem)
+
+        perfil = atualizar_perfil(
+            perfil,
+            perfil_extraido
+        )
+
+        resposta = enviar_mensagem(
+            historico,
+            mensagem,
+            perfil
+        )
+
+        historico.append(
+            HumanMessage(content=mensagem)
+        )
+
+        historico.append(
+            AIMessage(content=resposta)
+        )
+
+        print(f"\nFitHelper: {resposta}\n")
+
+
+# ============================================================
+# EXECUÇÃO
+# ============================================================
+
+print("Bem-vindo ao FitHelper!\n")
+
+historico, perfil = iniciar_conversa()
+
+executar_chat(
+    historico,
+    perfil
+)
