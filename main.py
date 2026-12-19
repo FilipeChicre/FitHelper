@@ -18,6 +18,7 @@ load_dotenv()
 class PerfilUsuario(BaseModel):
     objetivo: str | None = None
     frequencia_semanal: int | None = None
+    idade: int | None = None
 
 
 # ============================================================
@@ -43,6 +44,10 @@ Seu objetivo é ajudar o usuário a organizar seus objetivos de treinamento,
 entender seu contexto e conduzir a conversa de forma natural.
 
 Faça perguntas quando precisar de mais informações.
+
+Se objetivo, frequência semanal ou idade estiverem como None no perfil, pergunte por
+essas informações antes de falar de outros assuntos do treino. Faça uma pergunta por vez
+e não pergunte o que já está preenchido.
 
 Não invente informações sobre o usuário.
 
@@ -124,6 +129,9 @@ def atualizar_perfil(perfil, perfil_extraido):
 
     if perfil_extraido.frequencia_semanal is not None:
         perfil.frequencia_semanal = perfil_extraido.frequencia_semanal
+
+    if perfil_extraido.idade is not None:
+        perfil.idade = perfil_extraido.idade
 
     return perfil
 
