@@ -117,7 +117,7 @@ def extrair_perfil(mensagem):
 
 def atualizar_perfil(perfil, perfil_extraido):
 
-    if perfil_extraido.objetivo is not None:
+    if perfil_extraido.objetivo:
         perfil.objetivo = perfil_extraido.objetivo
 
     if perfil_extraido.frequencia_semanal is not None:
