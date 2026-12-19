@@ -68,14 +68,15 @@ prompt = ChatPromptTemplate.from_messages([
 
 prompt_perfil = ChatPromptTemplate.from_messages([
     ("system", """
-Extraia do texto do usuário as informações relacionadas ao perfil de treino.
+Extraia da última mensagem do usuário as informações relacionadas ao perfil de treino.
 
-Identifique somente informações que estejam presentes na mensagem.
+Use as mensagens anteriores apenas para entender a que a última mensagem se refere.
 
 Não invente informações.
 
-Se uma informação não estiver presente, deixe o campo como vazio.
+Se uma informação não estiver presente na última mensagem, deixe o campo como null.
 """),
+    MessagesPlaceholder(variable_name="historico"),
     ("human", "{mensagem}")
 ])
 
@@ -106,9 +107,10 @@ def enviar_mensagem(historico, mensagem, perfil):
     return resposta
 
 
-def extrair_perfil(mensagem):
+def extrair_perfil(historico, mensagem):
 
     perfil_extraido = chain_perfil.invoke({
+        "historico": historico,
         "mensagem": mensagem
     })
 
@@ -148,7 +150,7 @@ Meu nome é {nome}.
 Meu objetivo com os treinos é: {objetivo}
 """
 
-    perfil_extraido = extrair_perfil(mensagem)
+    perfil_extraido = extrair_perfil(historico, mensagem)
 
     perfil = atualizar_perfil(
         perfil,
@@ -187,7 +189,7 @@ def executar_chat(historico, perfil):
         if mensagem.lower() == "sair":
             break
 
-        perfil_extraido = extrair_perfil(mensagem)
+        perfil_extraido = extrair_perfil(historico, mensagem)
 
         perfil = atualizar_perfil(
             perfil,
