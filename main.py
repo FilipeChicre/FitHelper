@@ -2,12 +2,13 @@ from dotenv import load_dotenv
 
 from pydantic import BaseModel
 
+from langchain.agents import create_agent
+from langchain.tools import tool
 from langchain_openai import ChatOpenAI
 from langchain_core.messages import HumanMessage, AIMessage
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
-from langchain_core.output_parsers import StrOutputParser
 
-from banco import criar_tabelas, salvar_perfil, carregar_perfil
+from banco import criar_tabelas, salvar_perfil, carregar_perfil, registrar_treino
 
 
 load_dotenv()
@@ -52,6 +53,11 @@ Se objetivo, frequência semanal ou idade estiverem como None no perfil, pergunt
 essas informações antes de falar de outros assuntos do treino. Faça uma pergunta por vez
 e não pergunte o que já está preenchido.
 
+Quando o usuário contar na última mensagem um exercício que já fez, registre com a
+ferramenta anotar_treino. Se faltar exercício, séries, repetições ou carga, pergunte antes.
+Não registre de novo treinos de mensagens anteriores. Só diga que registrou depois de
+usar a ferramenta.
+
 Não invente informações sobre o usuário.
 
 Não monte uma ficha de treino completa sem antes entender o contexto necessário.
@@ -90,12 +96,27 @@ Se uma informação não estiver presente na última mensagem, deixe o campo com
 
 
 # ============================================================
-# CHAINS
+# TOOLS
 # ============================================================
 
-parser = StrOutputParser()
+@tool
+def anotar_treino(exercicio: str, series: int, repeticoes: int, carga_kg: float) -> str:
+    """Registra no banco um exercício que o usuário já fez hoje.
 
-chain = prompt | model | parser
+    Use somente quando o usuário informar exercício, séries, repetições e carga.
+    Para exercícios sem peso, use carga_kg igual a 0.
+    """
+
+    registrar_treino(exercicio, series, repeticoes, carga_kg)
+
+    return "Treino registrado."
+
+
+# ============================================================
+# AGENTE E CHAIN DO PERFIL
+# ============================================================
+
+agente = create_agent(model, tools=[anotar_treino])
 
 chain_perfil = prompt_perfil | model_estruturado
 
@@ -106,13 +127,16 @@ chain_perfil = prompt_perfil | model_estruturado
 
 def enviar_mensagem(historico, mensagem, perfil):
 
-    resposta = chain.invoke({
+    mensagens = prompt.invoke({
         "historico": historico,
         "mensagem": mensagem,
         "perfil": perfil.model_dump()
-    })
+    }).to_messages()
 
-    return resposta
+    resultado = agente.invoke({"messages": mensagens})
+
+    # a última mensagem é a resposta final do agente
+    return resultado["messages"][-1].text
 
 
 def extrair_perfil(historico, mensagem):
