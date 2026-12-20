@@ -1,2 +1,4 @@
 .venv/
 .env
+fithelper.db
+__pycache__/

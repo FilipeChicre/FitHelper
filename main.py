@@ -7,6 +7,8 @@ from langchain_core.messages import HumanMessage, AIMessage
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.output_parsers import StrOutputParser
 
+from banco import criar_tabela, salvar_perfil, carregar_perfil
+
 
 load_dotenv()
 
@@ -16,6 +18,7 @@ load_dotenv()
 # ============================================================
 
 class PerfilUsuario(BaseModel):
+    nome: str | None = None
     objetivo: str | None = None
     frequencia_semanal: int | None = None
     idade: int | None = None
@@ -150,7 +153,7 @@ def iniciar_conversa():
 
     historico = []
 
-    perfil = PerfilUsuario()
+    perfil = PerfilUsuario(nome=nome)
 
     mensagem = f"""
 Meu nome é {nome}.
@@ -164,6 +167,8 @@ Meu objetivo com os treinos é: {objetivo}
         perfil,
         perfil_extraido
     )
+
+    salvar_perfil(perfil.model_dump())
 
     resposta = enviar_mensagem(
         historico,
@@ -204,6 +209,8 @@ def executar_chat(historico, perfil):
             perfil_extraido
         )
 
+        salvar_perfil(perfil.model_dump())
+
         resposta = enviar_mensagem(
             historico,
             mensagem,
@@ -227,7 +234,16 @@ def executar_chat(historico, perfil):
 
 print("Bem-vindo ao FitHelper!\n")
 
-historico, perfil = iniciar_conversa()
+criar_tabela()
+
+dados = carregar_perfil()
+
+if dados is None:
+    historico, perfil = iniciar_conversa()
+else:
+    historico = []
+    perfil = PerfilUsuario(**dados)
+    print(f"Que bom te ver de novo, {perfil.nome}!\n")
 
 executar_chat(
     historico,
