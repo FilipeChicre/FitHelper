@@ -86,6 +86,9 @@ Extraia da última mensagem do usuário as informações relacionadas ao perfil 
 
 Use as mensagens anteriores apenas para entender a que a última mensagem se refere.
 
+Anote somente o que o próprio usuário afirmou sobre si. Nunca use como fonte o que o
+assistente disse, a não ser que o usuário confirme na última mensagem.
+
 Não invente informações.
 
 Se uma informação não estiver presente na última mensagem, deixe o campo como null.
