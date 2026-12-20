@@ -1,4 +1,5 @@
 import sqlite3
+from datetime import date
 from pathlib import Path
 
 
@@ -6,7 +7,7 @@ from pathlib import Path
 ARQUIVO_BANCO = Path(__file__).parent / "fithelper.db"
 
 
-def criar_tabela():
+def criar_tabelas():
 
     conexao = sqlite3.connect(ARQUIVO_BANCO)
 
@@ -17,6 +18,17 @@ def criar_tabela():
             objetivo TEXT,
             frequencia_semanal INTEGER,
             idade INTEGER
+        )
+    """)
+
+    conexao.execute("""
+        CREATE TABLE IF NOT EXISTS treinos (
+            id INTEGER PRIMARY KEY,
+            data TEXT NOT NULL,
+            exercicio TEXT NOT NULL,
+            series INTEGER NOT NULL,
+            repeticoes INTEGER NOT NULL,
+            carga_kg REAL NOT NULL
         )
     """)
 
@@ -60,3 +72,41 @@ def carregar_perfil():
         "frequencia_semanal": linha[2],
         "idade": linha[3]
     }
+
+
+def registrar_treino(exercicio, series, repeticoes, carga_kg):
+
+    # formato ano-mês-dia, ex.: 2026-12-19
+    hoje = date.today().isoformat()
+
+    conexao = sqlite3.connect(ARQUIVO_BANCO)
+
+    conexao.execute(
+        """
+        INSERT INTO treinos (data, exercicio, series, repeticoes, carga_kg)
+        VALUES (?, ?, ?, ?, ?)
+        """,
+        (hoje, exercicio.strip().lower(), series, repeticoes, carga_kg)
+    )
+
+    conexao.commit()
+    conexao.close()
+
+
+def listar_treinos(exercicio):
+
+    conexao = sqlite3.connect(ARQUIVO_BANCO)
+
+    linhas = conexao.execute(
+        """
+        SELECT data, series, repeticoes, carga_kg
+        FROM treinos
+        WHERE exercicio = ?
+        ORDER BY data, id
+        """,
+        (exercicio.strip().lower(),)
+    ).fetchall()
+
+    conexao.close()
+
+    return linhas

@@ -7,7 +7,7 @@ from langchain_core.messages import HumanMessage, AIMessage
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.output_parsers import StrOutputParser
 
-from banco import criar_tabela, salvar_perfil, carregar_perfil
+from banco import criar_tabelas, salvar_perfil, carregar_perfil
 
 
 load_dotenv()
@@ -234,7 +234,7 @@ def executar_chat(historico, perfil):
 
 print("Bem-vindo ao FitHelper!\n")
 
-criar_tabela()
+criar_tabelas()
 
 dados = carregar_perfil()
 
