@@ -1,3 +1,5 @@
+from datetime import date
+
 from dotenv import load_dotenv
 
 from pydantic import BaseModel
@@ -8,7 +10,13 @@ from langchain_openai import ChatOpenAI
 from langchain_core.messages import HumanMessage, AIMessage
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 
-from banco import criar_tabelas, salvar_perfil, carregar_perfil, registrar_treino
+from banco import (
+    criar_tabelas,
+    salvar_perfil,
+    carregar_perfil,
+    registrar_treino,
+    listar_treinos
+)
 
 
 load_dotenv()
@@ -57,6 +65,9 @@ Quando o usuário contar na última mensagem um exercício que já fez, registre
 ferramenta anotar_treino. Se faltar exercício, séries, repetições ou carga, pergunte antes.
 Não registre de novo treinos de mensagens anteriores. Só diga que registrou depois de
 usar a ferramenta.
+
+Quando o usuário perguntar sobre treinos que já fez, cargas ou evolução, consulte a
+ferramenta consultar_treinos. Responda somente com o que ela devolver.
 
 Não invente informações sobre o usuário.
 
@@ -115,11 +126,31 @@ def anotar_treino(exercicio: str, series: int, repeticoes: int, carga_kg: float)
     return "Treino registrado."
 
 
+@tool
+def consultar_treinos(exercicio: str = "") -> str:
+    """Consulta no banco os treinos que o usuário já registrou, do mais antigo ao mais novo.
+
+    Informe o nome do exercício para filtrar ou deixe vazio para trazer todos.
+    """
+
+    treinos = listar_treinos(exercicio)
+
+    if not treinos:
+        return "Nenhum treino encontrado."
+
+    linhas = [f"Hoje é {date.today().isoformat()}. Treinos registrados:"]
+
+    for data, nome, series, repeticoes, carga_kg in treinos:
+        linhas.append(f"{data}: {nome}, {series}x{repeticoes}, {carga_kg} kg")
+
+    return "\n".join(linhas)
+
+
 # ============================================================
 # AGENTE E CHAIN DO PERFIL
 # ============================================================
 
-agente = create_agent(model, tools=[anotar_treino])
+agente = create_agent(model, tools=[anotar_treino, consultar_treinos])
 
 chain_perfil = prompt_perfil | model_estruturado
 

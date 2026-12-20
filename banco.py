@@ -93,15 +93,17 @@ def registrar_treino(exercicio, series, repeticoes, carga_kg):
     conexao.close()
 
 
-def listar_treinos(exercicio):
+def listar_treinos(exercicio=""):
+
+    # busca por parte do nome: "supino" também acha "supino reto"; vazio traz todos
 
     conexao = sqlite3.connect(ARQUIVO_BANCO)
 
     linhas = conexao.execute(
         """
-        SELECT data, series, repeticoes, carga_kg
+        SELECT data, exercicio, series, repeticoes, carga_kg
         FROM treinos
-        WHERE exercicio = ?
+        WHERE exercicio LIKE '%' || ? || '%'
         ORDER BY data, id
         """,
         (exercicio.strip().lower(),)
