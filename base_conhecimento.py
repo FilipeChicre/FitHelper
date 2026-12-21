@@ -1,14 +1,24 @@
 import re
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 from langchain_core.documents import Document
+from langchain_core.vectorstores import InMemoryVectorStore
+from langchain_openai import OpenAIEmbeddings
 from langchain_text_splitters import (
     MarkdownHeaderTextSplitter,
     RecursiveCharacterTextSplitter
 )
 
 
+load_dotenv()
+
+
 ARQUIVO_GUIA = Path(__file__).parent / "base" / "guia_atividade_fisica.md"
+
+# banco vetorial salvo, para não gerar os embeddings a cada execução
+ARQUIVO_VETORES = Path(__file__).parent / "base" / "vetores.json"
 
 FONTE = "Guia de Atividade Física para a População Brasileira (Ministério da Saúde, 2021)"
 
@@ -97,13 +107,35 @@ def montar_chunk(parte, pagina_inicial, pagina_final):
     )
 
 
+def carregar_banco_vetorial():
+
+    embeddings = OpenAIEmbeddings(model="text-embedding-3-small")
+
+    # usa os vetores salvos, a menos que o guia tenha mudado depois deles
+    if (
+        ARQUIVO_VETORES.exists()
+        and ARQUIVO_VETORES.stat().st_mtime >= ARQUIVO_GUIA.stat().st_mtime
+    ):
+        return InMemoryVectorStore.load(str(ARQUIVO_VETORES), embeddings)
+
+    banco_vetorial = InMemoryVectorStore(embeddings)
+    banco_vetorial.add_documents(criar_chunks())
+    banco_vetorial.dump(str(ARQUIVO_VETORES))
+
+    return banco_vetorial
+
+
+def buscar(pergunta, k=3):
+
+    # devolve pares (chunk, nota); quanto maior a nota, mais parecido
+    return carregar_banco_vetorial().similarity_search_with_score(pergunta, k=k)
+
+
 if __name__ == "__main__":
 
-    chunks = criar_chunks()
+    pergunta = input("Pergunta: ")
 
-    print(f"Total de chunks: {len(chunks)}\n")
-
-    for chunk in chunks[:3]:
-        print(chunk.metadata)
+    for chunk, nota in buscar(pergunta):
+        print(f"\nNota: {nota:.2f} | Página: {chunk.metadata['pagina_inicial']}")
         print(chunk.page_content)
         print("-" * 60)
