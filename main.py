@@ -17,6 +17,7 @@ from banco import (
     registrar_treino,
     listar_treinos
 )
+from base_conhecimento import buscar
 
 
 load_dotenv()
@@ -37,12 +38,20 @@ class PerfilUsuario(BaseModel):
 # MODELOS
 # ============================================================
 
+# agente: precisa decidir bem quando usar as tools
+# (a OpenAI pede a Responses API para tools neste modelo)
 model = ChatOpenAI(
-    model="gpt-4o-mini",
-    temperature=0.5
+    model="gpt-6.1-terra",
+    use_responses_api=True
 )
 
-model_estruturado = model.with_structured_output(PerfilUsuario)
+# extração do perfil: tarefa simples, um modelo mais barato basta
+model_perfil = ChatOpenAI(
+    model="gpt-6-luna",
+    use_responses_api=True
+)
+
+model_estruturado = model_perfil.with_structured_output(PerfilUsuario)
 
 
 # ============================================================
@@ -68,6 +77,19 @@ usar a ferramenta.
 
 Quando o usuário perguntar sobre treinos que já fez, cargas ou evolução, consulte a
 ferramenta consultar_treinos. Responda somente com o que ela devolver.
+
+Para dúvidas sobre quanto, com que frequência e com que intensidade se exercitar,
+cuidados na prática e atividade física em condições de saúde, consulte a ferramenta
+consultar_base antes de responder. Leia os trechos e use somente os que respondem
+à pergunta, citando o guia e a página. Considere a idade de quem a pergunta trata:
+pode ser o próprio usuário ou outra pessoa, como um filho.
+
+Se os trechos não responderem, diga que o guia não traz essa informação. Sobre
+suplementos, medicamentos, hormônios ou doenças, não complete com conhecimento
+próprio: oriente procurar um profissional de saúde. Em outras dúvidas de treino,
+pode responder com conhecimento geral, deixando claro que não veio do guia.
+
+Nunca diga o que o guia traz ou não traz sem ter usado consultar_base nesta resposta.
 
 Não invente informações sobre o usuário.
 
@@ -99,6 +121,12 @@ Use as mensagens anteriores apenas para entender a que a última mensagem se ref
 
 Anote somente o que o próprio usuário afirmou sobre si. Nunca use como fonte o que o
 assistente disse, a não ser que o usuário confirme na última mensagem.
+
+Perguntas, dúvidas e hipóteses não são informações do perfil. Por exemplo, "posso
+treinar todos os dias?" não informa a frequência semanal.
+
+Informações sobre outras pessoas, como filhos, pais ou amigos, não entram no perfil.
+Por exemplo, "meu filho tem 10 anos" não informa a idade do usuário.
 
 Não invente informações.
 
@@ -146,11 +174,36 @@ def consultar_treinos(exercicio: str = "") -> str:
     return "\n".join(linhas)
 
 
+@tool
+def consultar_base(busca: str) -> str:
+    """Busca orientações no Guia de Atividade Física para a População Brasileira,
+    do Ministério da Saúde.
+
+    Use sempre que a pergunta for sobre quanto, com que frequência ou com que
+    intensidade se exercitar, se uma pessoa pode fazer atividade física, cuidados na
+    prática ou atividade física em condições de saúde, seja para o usuário ou para
+    outra pessoa, como um filho.
+
+    Escreva a busca com os termos do guia: "musculação" ou "fortalecimento muscular",
+    e não "academia". Inclua a faixa etária: criança, jovem, adulto ou idoso.
+    """
+
+    trechos = []
+
+    for chunk, nota in buscar(busca, k=4):
+        dados = chunk.metadata
+        trechos.append(
+            f"[{dados['fonte']}, página {dados['pagina_inicial']}]\n{chunk.page_content}"
+        )
+
+    return "\n\n---\n\n".join(trechos)
+
+
 # ============================================================
 # AGENTE E CHAIN DO PERFIL
 # ============================================================
 
-agente = create_agent(model, tools=[anotar_treino, consultar_treinos])
+agente = create_agent(model, tools=[anotar_treino, consultar_treinos, consultar_base])
 
 chain_perfil = prompt_perfil | model_estruturado
 
