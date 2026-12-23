@@ -68,7 +68,7 @@ Mensagem do usuário
 - **A extração é uma chain**, porque segue sempre os mesmos passos.
 - **A resposta é um agente**, porque o modelo decide se responde direto, pede mais informações ou usa uma tool.
 
-Modelos: o agente usa o `gpt-6.1-terra`, um modelo intermediário, e a extração do perfil usa o `gpt-6-luna`, mais barato, porque a tarefa é simples.
+Modelos: o agente usa o `gpt-6.1-terra`, um modelo intermediário. A extração do perfil e o rerank da busca usam o `gpt-6-luna`, mais barato, porque as tarefas são simples.
 
 ## Base de conhecimento (RAG)
 
@@ -77,12 +77,28 @@ O agente consulta o *Guia de Atividade Física para a População Brasileira* an
 ```text
 PDF → Docling → texto em Markdown, revisado → chunks por capítulo e seção
     → embeddings (text-embedding-3-small) → banco vetorial (InMemoryVectorStore)
+
+Na busca: 20 trechos mais parecidos → rerank (gpt-6-luna dá nota de 0 a 10) → 4 melhores → agente
 ```
 
 - **Conversão revisada:** o PDF foi convertido com o Docling uma única vez e o texto foi revisado antes de virar vetores.
 - **Chunks por título:** o texto é cortado primeiro por capítulo e seção e depois por tamanho. Cada chunk leva o capítulo, a seção e a página, porque o mesmo título se repete em capítulos de idades diferentes.
 - **Busca como tool:** o agente decide quando buscar, escreve a busca com os termos do guia e pode buscar de novo se a primeira não bastar.
+- **Rerank:** a busca por embeddings encontra o assunto, mas nem sempre o trecho que responde. Por isso ela traz 20 trechos, e um LLM lê a pergunta junto com cada um e dá uma nota. Só os 4 melhores vão para o agente. O padrão de mercado é um modelo menor, chamado cross-encoder; usei um LLM porque a base é pequena, não exige instalar nada e lida melhor com raciocínio como "10 anos é qual faixa etária?".
 - **Fonte citada:** a resposta informa a página. Se os trechos não respondem, o agente diz que o guia não traz a informação. Em temas de saúde, orienta procurar um profissional.
+
+### Avaliação da busca
+
+O `avaliar_busca.py` testa a busca sem o agente. São 24 perguntas, metade escrita sem consultar o guia, cada uma com as páginas que trazem a resposta. A busca acerta quando uma dessas páginas vem entre os 4 trechos.
+
+| Busca | Acertos (17 perguntas com resposta no guia) |
+|---|---|
+| Só embeddings | 14 |
+| Embeddings + rerank | 15 |
+
+Os dois erros que sobram são perguntas sobre criança na academia, que o guia não responde diretamente. Nas 7 perguntas sem resposta no guia, como sobre anabolizantes e creatina, a nota do rerank ficou entre 0 e 3, enquanto as perguntas com resposta tiveram 8 a 10. A nota da busca por embeddings não separa os dois casos.
+
+O teste ainda é pequeno, e o rerank usa um LLM, que pode dar notas um pouco diferentes a cada execução.
 
 ## Problemas encontrados e como resolvi
 
@@ -94,6 +110,7 @@ PDF → Docling → texto em Markdown, revisado → chunks por capítulo e seç�
 | Perguntar sobre "academia" trazia trechos errados do guia | No guia, "academia" quase sempre é o *Programa Academia da Saúde* | Orientar o agente a buscar com os termos do guia, como "musculação" |
 | Depois de perguntar sobre meu filho de 10 anos, o perfil passou a dizer que eu tinha 10 anos | A extração anotava informações de outras pessoas e tratava perguntas como afirmações | Instruir a anotar só afirmações do usuário sobre ele mesmo |
 | O assistente dizia "o guia não traz essa informação" sem ter consultado o guia | O modelo anterior (`gpt-4o-mini`) quase não usava a tool de busca | Trocar o modelo do agente e proibir afirmações sobre o guia sem consulta |
+| "Grávidas podem fazer atividade física?" trazia os cuidados, e não o trecho que diz que é seguro | A busca por embeddings acha o assunto certo, mas não distingue o trecho que responde | Rerank: um LLM dá nota aos 20 trechos mais parecidos, e ficam os 4 melhores |
 
 Na maioria dos casos, a conversa parecia normal na tela. Os erros só apareceram quando olhei o perfil salvo.
 
@@ -102,8 +119,8 @@ Na maioria dos casos, a conversa parecia normal na tela. Os erros só apareceram
 - Atende um único usuário.
 - O histórico da conversa não é salvo, só o perfil e os treinos.
 - Não permite corrigir um treino nem registrar em uma data passada.
-- Os testes são manuais, ainda sem avaliação automática.
-- A base de conhecimento tem um único documento, e a busca às vezes traz um trecho próximo, mas não o melhor para a pergunta.
+- A busca tem avaliação automática, mas as respostas do agente e a extração do perfil ainda são testadas à mão.
+- A base de conhecimento tem um único documento, que não trata de academia, montagem de treino nem suplementos.
 - As orientações vêm do conhecimento geral do modelo e não substituem um profissional de saúde.
 
 ## Próximos passos
@@ -162,7 +179,8 @@ Para encerrar a conversa, digite `sair`.
 FitHelper/
 ├── main.py            conversa, agente, tools e extração do perfil
 ├── banco.py           leitura e gravação no SQLite
-├── base_conhecimento.py  chunks, embeddings e busca no guia
+├── base_conhecimento.py  chunks, embeddings, busca e rerank no guia
+├── avaliar_busca.py   teste automático da busca, com e sem rerank
 ├── base/
 │   └── guia_atividade_fisica.md  texto do guia, já convertido e revisado
 └── requirements.txt   dependências
