@@ -190,7 +190,7 @@ def consultar_base(busca: str) -> str:
 
     trechos = []
 
-    for chunk, nota in buscar(busca, k=4):
+    for chunk, nota in buscar(busca, k=4, rerank=True):
         dados = chunk.metadata
         trechos.append(
             f"[{dados['fonte']}, página {dados['pagina_inicial']}]\n{chunk.page_content}"
