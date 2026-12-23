@@ -43,14 +43,16 @@ def paginas_do_trecho(chunk):
     return list(range(inicio, fim + 1))
 
 
-def avaliar():
+def avaliar(rerank=False):
+
+    print("\n=== COM RERANK ===" if rerank else "\n=== SEM RERANK ===")
 
     acertos = 0
     total_com_resposta = 0
 
     for pergunta, paginas_certas in CASOS:
 
-        resultados = buscar(pergunta, k=K)
+        resultados = buscar(pergunta, k=K, rerank=rerank)
 
         paginas_encontradas = []
         for chunk, nota in resultados:
@@ -77,6 +79,12 @@ def avaliar():
 
     print(f"\nAcertos: {acertos} de {total_com_resposta}")
 
+    return acertos, total_com_resposta
+
 
 if __name__ == "__main__":
-    avaliar()
+
+    sem = avaliar(rerank=False)
+    com = avaliar(rerank=True)
+
+    print(f"\nSem rerank: {sem[0]} de {sem[1]} | Com rerank: {com[0]} de {com[1]}")
