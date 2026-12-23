@@ -21,6 +21,14 @@ CASOS = [
     ("Posso tomar anabolizantes?", []),
     ("Tem diferença entre atividade fisica para homens e mulheres?", []),
     ("Meu filho tem 10 anos pode ir a academia?", [17]),
+    ("Minha esposa tem endometriose, ela pode ir a academia?", []),
+    ("Gravidas podem fazer atividade fisica?", [39, 40]),
+    ("Com quantos anos meu filho pode ir a academia?", [17]),
+    ("Qual o melhor exercicio para menores de 18 anos fazerem?", [17, 18]),
+    ("Atividade fisica é importante?", [8, 9, 24]),
+    ("Quais atividades menores de 18 anos podem fazer?", [13, 18]),
+    ("Quanto tempo posso treinar por dia?", [24, 25]),
+    ("é perigoso faze exercicio todos os 7 dias da semana?", []),
 ]
 
 # o mesmo número de trechos que a tool consultar_base usa
